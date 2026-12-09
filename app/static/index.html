@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Describe tu foto</title>
+  <style>
+    /* Estilos propios, sin librerías externas. */
+    :root { --azul: #2563eb; --fondo: #f4f6fb; --borde: #d6dbe7; --texto: #1f2937; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+    main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { margin: 0 0 4px; }
+    .sub { margin: 0 0 20px; color: #6b7280; }
+
+    /* Zona para arrastrar o elegir la foto */
+    #zona { border: 2px dashed var(--borde); border-radius: 12px; background: #fff; padding: 28px;
+            text-align: center; cursor: pointer; }
+    #zona.arrastrando { border-color: var(--azul); background: #eff6ff; }
+    #vista { max-width: 100%; max-height: 280px; border-radius: 8px; margin-top: 12px; }
+    #vista[hidden] { display: none; }
+
+    button { margin-top: 16px; padding: 10px 24px; font-size: 1rem; border: 0; border-radius: 8px;
+             background: var(--azul); color: #fff; cursor: pointer; }
+    button:disabled { background: #9ca3af; cursor: not-allowed; }
+
+    #aviso { margin-top: 16px; padding: 12px; border-radius: 8px; }
+    #aviso[hidden] { display: none; }
+    #aviso.procesando { background: #fef9c3; }
+    #aviso.error { background: #fee2e2; color: #991b1b; }
+
+    #tarjetas { display: grid; gap: 16px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    #tarjetas[hidden] { display: none; }
+    .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 16px; }
+    .tarjeta h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    .tarjeta h3 { margin: 12px 0 4px; font-size: .85rem; color: #6b7280; text-transform: uppercase; }
+    .tarjeta p { margin: 0; }
+    ul { margin: 0; padding-left: 18px; }
+    .tag { display: inline-block; background: #dbeafe; color: #1e40af; border-radius: 999px;
+           padding: 2px 10px; margin: 2px 4px 2px 0; font-size: .9rem; }
+    .cache { color: #047857; font-weight: 600; }
+
+    /* Etiquetas de Rekognition: nombre, porcentaje y barra de confianza */
+    #etiquetas { list-style: none; padding: 0; }
+    #etiquetas li { margin-bottom: 10px; }
+    .etiqueta-fila { display: flex; justify-content: space-between; font-size: .95rem; }
+    .etiqueta-fila span:last-child { color: #6b7280; font-variant-numeric: tabular-nums; }
+    .barra { height: 6px; background: #e5e7eb; border-radius: 999px; margin-top: 4px; overflow: hidden; }
+    .barra div { height: 100%; background: var(--azul); border-radius: 999px; }
+    .error-bedrock { background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; }
+    .error-bedrock[hidden], #contenido-bedrock[hidden] { display: none; }
+
+    /* Paneles con lo que viaja hacia y desde cada servicio de AWS */
+    #crudo { margin-top: 32px; }
+    #crudo[hidden] { display: none; }
+    #crudo > h2 { margin: 0 0 4px; font-size: 1.25rem; }
+    #crudo > p { margin: 0 0 16px; color: #6b7280; }
+    .paneles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .panel { background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 16px; min-width: 0; }
+    .panel h3 { margin: 0 0 4px; font-size: 1.05rem; color: var(--texto); text-transform: none; }
+    .panel .que-hace { margin: 0 0 12px; font-size: .9rem; color: #4b5563; }
+    .panel h4 { margin: 14px 0 6px; font-size: .75rem; letter-spacing: .05em; text-transform: uppercase; color: #6b7280; }
+    .panel pre { margin: 0; padding: 12px; background: #0f172a; color: #e2e8f0; border-radius: 8px;
+                 font: .78rem/1.5 ui-monospace, Menlo, Consolas, monospace; overflow: auto; max-height: 360px;
+                 white-space: pre-wrap; word-break: break-word; }
+    .panel .flecha { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .7rem; margin-left: 6px; }
+    .flecha.ida { background: #dbeafe; color: #1e40af; }
+    .flecha.vuelta { background: #dcfce7; color: #166534; }
+    .flecha.fallo { background: #fee2e2; color: #991b1b; }
+
+    /* Extra: agente con Strands */
+    #agente { margin-top: 40px; padding-top: 24px; border-top: 2px dashed var(--borde); }
+    #agente[hidden] { display: none; }
+    #agente h2 { margin: 0 0 4px; font-size: 1.25rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .insignia { font-size: .72rem; font-weight: 600; background: #ede9fe; color: #5b21b6; border-radius: 999px; padding: 3px 10px; }
+    #agente > p { margin: 0 0 14px; color: #4b5563; max-width: 70ch; }
+    .fila-pregunta { display: flex; gap: 8px; flex-wrap: wrap; }
+    #pregunta { flex: 1; min-width: 220px; padding: 10px 12px; font-size: 1rem; border: 1px solid var(--borde); border-radius: 8px; }
+    .fila-pregunta button { margin-top: 0; background: #6d28d9; }
+    .ejemplos { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; font-size: .85rem; color: #6b7280; align-items: center; }
+    .ejemplos button { margin: 0; padding: 4px 10px; font-size: .85rem; background: #f3f4f6; color: #374151; border: 1px solid var(--borde); border-radius: 999px; }
+    #aviso-agente { margin-top: 12px; padding: 12px; border-radius: 8px; }
+    #aviso-agente[hidden] { display: none; }
+    #aviso-agente.procesando { background: #ede9fe; }
+    #aviso-agente.error { background: #fee2e2; color: #991b1b; }
+    #resultado-agente { margin-top: 16px; display: grid; gap: 12px; }
+    #resultado-agente[hidden] { display: none; }
+    .respuesta-agente { background: #fff; border: 1px solid #c4b5fd; border-radius: 12px; padding: 16px; font-size: 1.05rem; }
+    .pasos-agente { background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 16px; }
+    .pasos-agente h3 { margin: 0 0 10px; font-size: .85rem; color: #6b7280; text-transform: uppercase; letter-spacing: .05em; }
+    .pasos-agente ol { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+    .pasos-agente code { background: #ede9fe; color: #5b21b6; padding: 1px 6px; border-radius: 4px; }
+    .pasos-agente .servicio { color: #6b7280; font-size: .85rem; }
+    .pasos-agente .devolvio { display: block; margin-top: 2px; color: #374151; font-size: .9rem; }
+    .resumen-agente { font-size: .88rem; color: #6b7280; }
+    .resumen-agente code { background: #f3f4f6; padding: 1px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Describe tu foto</h1>
+  <p class="sub">Sube una foto: Amazon Rekognition detecta etiquetas y Amazon Bedrock la describe.</p>
+
+  <!-- Zona de arrastrar y soltar. Al hacer clic abre el selector de archivos. -->
+  <div id="zona">
+    <p>Arrastra una foto aquí o haz clic para elegirla (JPG o PNG, máximo 3,5 MB)</p>
+    <input id="archivo" type="file" accept="image/jpeg,image/png" hidden>
+    <img id="vista" alt="Vista previa de la foto elegida" hidden>
+  </div>
+
+  <button id="describir" disabled>Describir</button>
+  <div id="aviso" hidden></div>
+
+  <!-- Tres tarjetas con el resultado -->
+  <section id="tarjetas" hidden>
+    <article class="tarjeta" id="tarjeta-rekognition">
+      <h2>Rekognition</h2>
+      <ul id="etiquetas"></ul>
+    </article>
+    <article class="tarjeta" id="tarjeta-bedrock">
+      <h2>Bedrock</h2>
+      <p id="error-bedrock" class="error-bedrock" hidden></p>
+      <div id="contenido-bedrock">
+        <h3>Descripción</h3><p id="descripcion"></p>
+        <h3>Texto alternativo</h3><p id="texto-alternativo"></p>
+        <h3>Tags</h3><div id="tags"></div>
+      </div>
+    </article>
+    <article class="tarjeta" id="tarjeta-costo">
+      <h2>Costo</h2>
+      <p id="costo"></p>
+    </article>
+  </section>
+
+  <!-- Lo que se le envió a cada servicio y lo que respondió AWS, sin procesar -->
+  <section id="crudo" hidden>
+    <h2>Qué hizo cada servicio</h2>
+    <p>Esto es lo que la app le envió a AWS y lo que AWS respondió, antes de convertirlo en las tarjetas de arriba.</p>
+    <div class="paneles">
+      <article class="panel" id="panel-rekognition">
+        <h3>Respuesta Rekognition</h3>
+        <p class="que-hace">Visión por computador: reconoce objetos y escenas en la foto. No escribe texto; devuelve etiquetas con su confianza y, cuando puede, dónde están (cuadros en <code>Instances</code>).</p>
+        <h4>Lo que le enviamos <span class="flecha ida">DetectLabels</span></h4>
+        <pre id="rekognition-enviado"></pre>
+        <h4>Lo que respondió AWS <span class="flecha vuelta">respuesta</span></h4>
+        <pre id="rekognition-recibido"></pre>
+      </article>
+      <article class="panel" id="panel-bedrock">
+        <h3>Respuesta Bedrock</h3>
+        <p class="que-hace">IA generativa: un modelo de lenguaje mira la foto y las etiquetas de Rekognition, y escribe el texto. Devuelve el mensaje del modelo y los tokens que se cobraron (<code>usage</code>).</p>
+        <h4>Lo que le enviamos <span class="flecha ida">Converse</span></h4>
+        <pre id="bedrock-enviado"></pre>
+        <h4 id="bedrock-recibido-titulo">Lo que respondió AWS <span class="flecha vuelta">respuesta</span></h4>
+        <pre id="bedrock-recibido"></pre>
+      </article>
+    </div>
+  </section>
+
+  <!-- Extra: un agente con Strands decide qué herramienta usar según la pregunta -->
+  <section id="agente" hidden>
+    <h2>Extra: pregúntale a tu foto <span class="insignia">Agente con Strands</span></h2>
+    <p>Arriba, la app siempre hace lo mismo: Rekognition y después Bedrock. Aquí un agente hecho con
+      <strong>Strands Agents</strong> recibe tres herramientas y <strong>decide solo</strong> cuáles usar según tu pregunta:
+      ver etiquetas (Rekognition), leer texto (Rekognition) o mirar la foto (Bedrock).</p>
+    <div class="fila-pregunta">
+      <input id="pregunta" type="text" maxlength="300" placeholder="Ej.: ¿Qué dice el cartel de la foto?">
+      <button id="preguntar" type="button">Preguntar</button>
+    </div>
+    <div class="ejemplos">
+      Prueba:
+      <button type="button">¿Qué objetos hay en la foto?</button>
+      <button type="button">¿Qué texto aparece en la foto?</button>
+      <button type="button">¿Sirve para alguien vegetariano?</button>
+      <button type="button">¿Qué hora es en Chile?</button>
+    </div>
+    <div id="aviso-agente" hidden></div>
+    <div id="resultado-agente" hidden>
+      <div class="respuesta-agente" id="respuesta-agente"></div>
+      <div class="pasos-agente">
+        <h3>Lo que decidió hacer el agente</h3>
+        <ol id="pasos-agente"></ol>
+      </div>
+      <p class="resumen-agente" id="resumen-agente"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Referencias a los elementos de la página
+  const zona = document.getElementById("zona");
+  const archivo = document.getElementById("archivo");
+  const vista = document.getElementById("vista");
+  const boton = document.getElementById("describir");
+  const aviso = document.getElementById("aviso");
+  const tarjetas = document.getElementById("tarjetas");
+
+  let fotoElegida = null;  // el archivo que se enviará al servidor
+
+  // Muestra un mensaje; tipo es "procesando" o "error". Sin tipo, lo oculta.
+  function mostrarAviso(texto, tipo) {
+    aviso.hidden = !texto;
+    aviso.className = tipo || "";
+    aviso.textContent = texto || "";
+  }
+
+  // Guarda la foto elegida y enseña su vista previa
+  function elegirFoto(f) {
+    if (!f) return;
+    fotoElegida = f;
+    vista.src = URL.createObjectURL(f);
+    vista.hidden = false;
+    boton.disabled = false;
+    tarjetas.hidden = true;
+    document.getElementById("crudo").hidden = true;
+    mostrarAviso("");
+    // El extra del agente aparece apenas hay una foto; se limpia lo anterior.
+    document.getElementById("agente").hidden = false;
+    document.getElementById("resultado-agente").hidden = true;
+    mostrarAvisoAgente("");
+  }
+
+  // Elegir con clic
+  zona.addEventListener("click", () => archivo.click());
+  archivo.addEventListener("change", () => elegirFoto(archivo.files[0]));
+
+  // Arrastrar y soltar
+  zona.addEventListener("dragover", (e) => { e.preventDefault(); zona.classList.add("arrastrando"); });
+  zona.addEventListener("dragleave", () => zona.classList.remove("arrastrando"));
+  zona.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zona.classList.remove("arrastrando");
+    elegirFoto(e.dataTransfer.files[0]);
+  });
+
+  // Dinero con suficientes decimales para ver centavos de centavo
+  const usd = (n) => "USD " + n.toFixed(6);
+
+  // Escribe el resultado en las tarjetas.
+  // Usamos textContent (no innerHTML) para que el texto del modelo no pueda inyectar HTML.
+  function mostrarResultado(d) {
+    const lista = document.getElementById("etiquetas");
+    lista.replaceChildren();
+    if (d.etiquetas.length === 0) {
+      const li = document.createElement("li");
+      li.textContent = "Sin etiquetas con 80% de confianza o más";
+      lista.append(li);
+    }
+    for (const e of d.etiquetas) {
+      const li = document.createElement("li");
+      const fila = document.createElement("div");
+      fila.className = "etiqueta-fila";
+      const nombre = document.createElement("span");
+      nombre.textContent = e.nombre;
+      const porcentaje = document.createElement("span");
+      porcentaje.textContent = e.confianza + "%";
+      fila.append(nombre, porcentaje);
+      const barra = document.createElement("div");
+      barra.className = "barra";
+      const relleno = document.createElement("div");
+      relleno.style.width = e.confianza + "%";
+      barra.append(relleno);
+      li.append(fila, barra);
+      lista.append(li);
+    }
+
+    // Si Bedrock falló, mostramos su error y dejamos visible lo de Rekognition.
+    const errorBedrock = document.getElementById("error-bedrock");
+    errorBedrock.hidden = !d.error_bedrock;
+    errorBedrock.textContent = d.error_bedrock || "";
+    document.getElementById("contenido-bedrock").hidden = Boolean(d.error_bedrock);
+
+    document.getElementById("descripcion").textContent = d.descripcion || "";
+    document.getElementById("texto-alternativo").textContent = d.texto_alternativo || "";
+    const tags = document.getElementById("tags");
+    tags.replaceChildren();
+    for (const t of d.tags) {
+      const span = document.createElement("span");
+      span.className = "tag";
+      span.textContent = t;
+      tags.append(span);
+    }
+
+    const costo = document.getElementById("costo");
+    costo.replaceChildren();
+    const lineas = [
+      "Tokens de entrada: " + d.uso.tokens_entrada,
+      "Tokens de salida: " + d.uso.tokens_salida,
+      "Rekognition: " + usd(d.costo_usd.rekognition),
+      "Bedrock: " + usd(d.costo_usd.bedrock),
+      "Total: " + usd(d.costo_usd.total),
+      "Modelo: " + d.modelo,
+    ];
+    for (const texto of lineas) {
+      const p = document.createElement("p");
+      p.textContent = texto;
+      costo.append(p);
+    }
+    if (d.cache) {
+      const p = document.createElement("p");
+      p.className = "cache";
+      p.textContent = "Respuesta desde la caché: no se llamó a AWS y no costó nada.";
+      costo.append(p);
+    }
+    tarjetas.hidden = false;
+    mostrarRespuestasAws(d.respuestas_aws, d.cache);
+  }
+
+  // Pinta el JSON enviado y recibido de cada servicio en los paneles de abajo.
+  const comoJson = (x) => JSON.stringify(x, null, 2);
+  function mostrarRespuestasAws(aws, desdeCache) {
+    const seccion = document.getElementById("crudo");
+    if (!aws) { seccion.hidden = true; return; }
+    document.getElementById("rekognition-enviado").textContent = comoJson(aws.rekognition.enviado);
+    document.getElementById("rekognition-recibido").textContent = comoJson(aws.rekognition.recibido);
+
+    const bed = aws.bedrock || {};
+    document.getElementById("bedrock-enviado").textContent = comoJson(bed.enviado || {});
+    const titulo = document.getElementById("bedrock-recibido-titulo");
+    if (bed.error) {
+      titulo.innerHTML = 'Lo que respondió AWS <span class="flecha fallo">error</span>';
+      document.getElementById("bedrock-recibido").textContent = comoJson({ Error: bed.error });
+    } else {
+      titulo.innerHTML = 'Lo que respondió AWS <span class="flecha vuelta">respuesta</span>';
+      document.getElementById("bedrock-recibido").textContent = comoJson(bed.recibido || {});
+    }
+    seccion.querySelector(":scope > p").textContent = desdeCache
+      ? "Esta foto ya se había procesado: estos datos vienen de la caché y no se llamó a AWS otra vez."
+      : "Esto es lo que la app le envió a AWS y lo que AWS respondió, antes de convertirlo en las tarjetas de arriba.";
+    seccion.hidden = false;
+  }
+
+  // Envía la foto al servidor y muestra la respuesta
+  boton.addEventListener("click", async () => {
+    boton.disabled = true;
+    tarjetas.hidden = true;
+    document.getElementById("crudo").hidden = true;
+    mostrarAviso("Procesando… esto puede tardar unos segundos.", "procesando");
+
+    const formulario = new FormData();
+    formulario.append("foto", fotoElegida);  // el servidor espera el campo "foto"
+
+    try {
+      const respuesta = await fetch("/api/describir", { method: "POST", body: formulario });
+      const datos = await respuesta.json();
+      if (!respuesta.ok) {
+        mostrarAviso(datos.detail || "Ocurrió un error.", "error");
+      } else {
+        mostrarAviso("");
+        mostrarResultado(datos);
+      }
+    } catch (error) {
+      mostrarAviso("No se pudo conectar con el servidor. ¿Está corriendo uvicorn?", "error");
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
+  // ---------- Extra: agente con Strands ----------
+  const campoPregunta = document.getElementById("pregunta");
+  const botonPreguntar = document.getElementById("preguntar");
+  const avisoAgente = document.getElementById("aviso-agente");
+
+  function mostrarAvisoAgente(texto, tipo) {
+    avisoAgente.hidden = !texto;
+    avisoAgente.className = tipo || "";
+    avisoAgente.textContent = texto || "";
+  }
+
+  // Los botones de ejemplo escriben la pregunta y la envían.
+  document.querySelectorAll(".ejemplos button").forEach((b) => {
+    b.addEventListener("click", () => { campoPregunta.value = b.textContent; preguntar(); });
+  });
+  botonPreguntar.addEventListener("click", preguntar);
+  campoPregunta.addEventListener("keydown", (e) => { if (e.key === "Enter") preguntar(); });
+
+  async function preguntar() {
+    const pregunta = campoPregunta.value.trim();
+    if (!fotoElegida) { mostrarAvisoAgente("Primero elige una foto.", "error"); return; }
+    if (!pregunta) { mostrarAvisoAgente("Escribe una pregunta sobre la foto.", "error"); return; }
+    botonPreguntar.disabled = true;
+    document.getElementById("resultado-agente").hidden = true;
+    mostrarAvisoAgente("El agente está pensando y eligiendo herramientas… puede tardar unos segundos.", "procesando");
+
+    const formulario = new FormData();
+    formulario.append("foto", fotoElegida);
+    formulario.append("pregunta", pregunta);
+    try {
+      const respuesta = await fetch("/api/agente", { method: "POST", body: formulario });
+      const datos = await respuesta.json();
+      if (!respuesta.ok) { mostrarAvisoAgente(datos.detail || "Ocurrió un error.", "error"); return; }
+      mostrarAvisoAgente("");
+      mostrarResultadoAgente(datos);
+    } catch (error) {
+      mostrarAvisoAgente("No se pudo conectar con el servidor. ¿Está corriendo uvicorn?", "error");
+    } finally {
+      botonPreguntar.disabled = false;
+    }
+  }
+
+  function mostrarResultadoAgente(d) {
+    document.getElementById("respuesta-agente").textContent = d.respuesta;
+    const lista = document.getElementById("pasos-agente");
+    lista.replaceChildren();
+    if (d.pasos.length === 0) {
+      const li = document.createElement("li");
+      li.textContent = "No usó ninguna herramienta: respondió solo con el modelo.";
+      lista.append(li);
+    }
+    for (const p of d.pasos) {
+      const li = document.createElement("li");
+      const nombre = document.createElement("code");
+      nombre.textContent = p.herramienta + (p.entrada ? '("' + p.entrada + '")' : "()");
+      const servicio = document.createElement("span");
+      servicio.className = "servicio";
+      servicio.textContent = " · " + p.servicio;
+      const devolvio = document.createElement("span");
+      devolvio.className = "devolvio";
+      devolvio.textContent = "Devolvió: " + p.resultado;
+      li.append(nombre, servicio, devolvio);
+      lista.append(li);
+    }
+    const resumen = document.getElementById("resumen-agente");
+    resumen.replaceChildren();
+    resumen.append(
+      "Ciclos del agente: " + d.ciclos +
+      " · Tokens: " + d.uso.tokens_entrada + " de entrada + " + d.uso.tokens_salida + " de salida" +
+      " · Costo: " + usd(d.costo_usd.total) + " · Modelo: " + d.modelo + ". Versión para la terminal: ");
+    const archivo = document.createElement("code");
+    archivo.textContent = "basics/05_strands_agente.py";
+    resumen.append(archivo);
+    document.getElementById("resultado-agente").hidden = false;
+  }
+</script>
+</body>
+</html>

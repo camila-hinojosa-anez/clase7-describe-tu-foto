@@ -1,0 +1,17 @@
+# Entornos y cachés
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+
+# Nunca subir credenciales
+.env
+.env.*
+*.pem
+*.key
+.aws/
+credentials
+
+# Archivos locales que no son parte de la clase
+get-pip.py
+.claude/

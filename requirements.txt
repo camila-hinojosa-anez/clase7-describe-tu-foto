@@ -1,0 +1,7 @@
+# Dependencias de "Describe tu foto" (Python 3.10+)
+fastapi
+uvicorn
+boto3
+python-multipart   # necesario para recibir archivos (multipart/form-data)
+pytest
+httpx              # lo usa TestClient de FastAPI en los tests

@@ -1,0 +1,3 @@
+# Extra opcional: agente con Strands Agents (ruta /api/agente y basics/04-05)
+-r requirements.txt
+strands-agents
