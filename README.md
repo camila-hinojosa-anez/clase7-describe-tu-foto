@@ -173,4 +173,4 @@ Una foto en la app cuesta cerca de USD 0,0011 (Rekognition USD 0,001 más los to
 
 ## Créditos
 
-Foto de tacos: [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:001_Tacos_de_carnitas,_carne_asada_y_al_pastor.jpg). Revisa la autoría y la licencia en la página del archivo.
+Foto de tacos: "Tinos Tacos, Roseburg, Ore." de [Larry Miller](https://www.flickr.com/photos/46126272@N00/8892400492), vía [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:001_Tacos_de_carnitas,_carne_asada_y_al_pastor.jpg), con licencia [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). La versión del repo está reducida a 1280 px de ancho; no tiene otros cambios.
